@@ -1,0 +1,1 @@
+Hello {{PERSON:Priya}}, the delivery to Manchester is delayed.

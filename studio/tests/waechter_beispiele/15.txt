@@ -1,0 +1,1 @@
+Bitte schicke das Paket an {{PERSON:Jonas Meier}}, {{ADRESSE:Am Mühlenweg 12a, 26123 Oldenburg}}.

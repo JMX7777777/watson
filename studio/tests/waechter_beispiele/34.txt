@@ -1,0 +1,1 @@
+Invoice for {{PERSON:Michael Brown}}, {{ADRESSE:Hauptstraße 5, 80331 München}}.

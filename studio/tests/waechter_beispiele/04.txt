@@ -1,0 +1,1 @@
+Kundenanfrage: Herr {{PERSON:Günther Albrecht}} ({{ADRESSE:Lindenstraße 4, 49074 Osnabrück}}) möchte seinen Vertrag kündigen. Kundennummer {{ID:KD 4471 209}}.

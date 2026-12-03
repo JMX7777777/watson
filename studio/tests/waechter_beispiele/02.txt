@@ -1,0 +1,1 @@
+Hallo {{PERSON:Sabine}}, kannst du die Rechnung an {{EMAIL:s.hoffmann@beispiel-gmbh.de}} schicken? Danke, {{PERSON:Markus}}

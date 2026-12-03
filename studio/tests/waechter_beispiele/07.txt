@@ -1,0 +1,1 @@
+Liebe {{PERSON:Oma Hilde}}, wir kommen am Sonntag zu Besuch. Viele Grüße von {{PERSON:Lena}} und {{PERSON:Paul}}.

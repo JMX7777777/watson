@@ -3,7 +3,7 @@ Watsons Selbsttest – ein nächtlicher Gesundheits-Check (seit 22.11.2026).
 
 Jede Nacht (Schritt „selbsttest“ in der Abendrunde) probiert Watson leise seine wichtigsten Fähigkeiten aus:
 Gehirn, Internet-Suche, YouTube, Gedächtnis, Datenbank, Handy-Seite, Handy-Tunnel, Abläufe (n8n), Stimme
-(nur erzeugen, nie abspielen) und Sicherung. Ergebnis: selbsttest.json. Geht etwas nicht, meldet der Herzschlag
+(nur erzeugen, nie abspielen), Sicherung und Datenschutz-Wächter. Ergebnis: selbsttest.json. Geht etwas nicht, meldet der Herzschlag
 es morgens; der Morgenbericht von Claude liest die Datei ebenfalls.
 Kostet nichts (eine kleine Frage an ein Gratis-Gehirn) und macht keinen Ton.
 """
@@ -110,9 +110,28 @@ def t_sicherung():
     return (p["ok"], f"vor {alter_h:.0f} Std., lesbar" if p["ok"] else "; ".join(p["fehler"])[:120])
 
 
+def t_waechter():
+    """Datenschutz-Wächter: schützt er E-Mail und Namen, und kommt alles richtig zurück? (offline, ohne Gehirn)"""
+    import waechter
+    import waechter_modell
+    s = waechter.Sitzung("selbsttest", speichern=False)
+    probe = "Bitte schreib Annegret Zwiebelhuber an test@example.de."
+    text, _ = waechter.schuetze_text(probe, s)
+    if "test@example.de" in text:
+        return (False, "E-Mail wurde nicht geschützt")
+    if waechter.zuruecksetzen(text, s) != probe:
+        return (False, "Zurücksetzen stimmt nicht")
+    if not waechter_modell.laden():
+        return (False, "Erkennungs-Modell für Namen fehlt: " + str(waechter_modell.fehler())[:100])
+    if "Zwiebelhuber" in text:
+        return (False, "unbekannter Name wurde nicht erkannt")
+    return (True, "E-Mail und Namen geschützt, Rundreise stimmt")
+
+
 TESTS = [("Gehirn", t_gehirn), ("Internet-Suche", t_internet), ("YouTube", t_youtube),
          ("Gedächtnis", t_gedaechtnis), ("Datenbank", t_datenbank), ("Handy-Seite", t_handy_seite),
-         ("Handy-Tunnel", t_handy_tunnel), ("Abläufe (n8n)", t_n8n), ("Stimme", t_stimme), ("Sicherung", t_sicherung)]
+         ("Handy-Tunnel", t_handy_tunnel), ("Abläufe (n8n)", t_n8n), ("Stimme", t_stimme), ("Sicherung", t_sicherung),
+         ("Datenschutz-Wächter", t_waechter)]
 
 
 def lauf():

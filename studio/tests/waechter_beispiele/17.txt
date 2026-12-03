@@ -1,0 +1,1 @@
+Kreditkarte {{KARTE:4111 1111 1111 1111}} gehört {{PERSON:Robert Schulze}}.

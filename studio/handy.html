@@ -509,6 +509,17 @@ function lernLeiste(b, r) {
   };
   b.after(bar);
   // ℹ️ – eingeklappt: welches Gehirn geantwortet hat und welche Werkzeuge/Abläufe benutzt wurden
+  // 🛡 Datenschutz-Wächter: kurze Zeile, antippen zeigt was geschützt wurde; Warnungen (⚠) immer sichtbar
+  const schild = (r.tools || []).filter(t => t.startsWith("🛡") || t.startsWith("⚠ 🛡"));
+  if (schild.length) {
+    const kopf = schild.find(t => t.startsWith("🛡️"));
+    const d = document.createElement("div"); d.className = "note info";
+    d.textContent = (kopf || "") + " " + schild.filter(t => t.startsWith("⚠")).join(" ");
+    const liste = schild.filter(t => t.startsWith("🛡 ")).map(t => t.slice(2)).join(" · ");
+    if (liste) { d.style.cursor = "pointer"; d.title = "Antippen: was wurde geschützt?"; d.onclick = () => { d.textContent = (kopf || "") + " – " + liste; }; }
+    bar.after(d);
+  }
+  r.tools = (r.tools || []).filter(t => !(t.startsWith("🛡") || t.startsWith("⚠ 🛡")));
   if (r.tools && r.tools.length) {
     const i = document.createElement("button"); i.className = "ghost"; i.textContent = "ℹ️"; i.title = "Wie hat Watson das gemacht?";
     const n = document.createElement("div"); n.className = "note info"; n.style.display = "none";
@@ -548,6 +559,7 @@ async function senden(anhangAlt = "") {
   if (typeof anhangAlt !== "string") anhangAlt = "";      // als Klick-Handler kommt hier ein Ereignis an
   const text = $("#eingabe").value.trim();
   if (!text || beschaeftigt) return;
+  if (anhang && anhang.ok === false) { blase("🛡️ Bitte zuerst beim Dokument auf „So senden“ tippen (oder es entfernen).", "Hinweis"); return; }
   beschaeftigt = true; $("#senden").disabled = true; $("#eingabe").value = ""; groesse();
   let volltext = text;
   if (anhang) { volltext = `${text}\n\n[Dokument „${anhang.name}“]\n${anhang.text}`; anhang = null; zeigeAnhang(""); }
@@ -1119,18 +1131,31 @@ $("#pmRecherche").onclick = () => { $("#eingabe").value = "Recherchiere für mic
 $("#pmDatei").onclick = () => $("#dateiWahl").click();
 $("#dateiWahl").onchange = async e => {
   const dateien = Array.from(e.target.files); e.target.value = ""; if (!dateien.length) return;
-  const teile = [], namen = [];
+  const teile = [], namen = [], vorschauen = [];
   for (const f of dateien) {
     zeigeAnhang(`📎 Schicke „${f.name}“ an Watson …`);
     try {
       const r = await fetch("/api/handy/datei?name=" + encodeURIComponent(f.name), {method: "POST", body: f, credentials: "same-origin"}).then(x => x.json());
       if (r.error) { blase(`„${f.name}“: ${r.error}`, "Hinweis"); continue; }
       namen.push(r.name); teile.push(`--- ${r.name} ---\n${r.text}`);
+      if (r.vorschau) vorschauen.push(r.vorschau);
     } catch (err) { blase("Keine Verbindung zu Watson: " + err.message, "Hinweis"); }
   }
   if (!namen.length) { zeigeAnhang(""); return; }
-  anhang = {name: namen.join(", "), text: teile.join("\n\n").slice(0, 40000)};
-  zeigeAnhang(`📎 ${anhang.name} – stell Watson jetzt eine Frage dazu. <a href="#" id="anhangWeg">entfernen</a>`);
+  anhang = {name: namen.join(", "), text: teile.join("\n\n").slice(0, 40000), ok: !vorschauen.length};
+  if (vorschauen.length) {
+    // 🛡️ Datenschutz-Wächter: erst zeigen, was geschützt wird – gesendet wird nur nach „So senden“
+    const ers = vorschauen.flatMap(v => v.ersetzungen || []), heikel = [...new Set(vorschauen.flatMap(v => v.heikel || []))];
+    zeigeAnhang(`🛡️ <b>${esc(anhang.name)}</b><br>` +
+      (ers.length ? "Geschützt (bleibt auf dem Laptop): " + ers.map(([a, b]) => esc(a) + " → " + esc(b)).join(" · ") : "Keine persönlichen Daten gefunden.") +
+      (heikel.length ? `<br>⚠️ Vielleicht besonders geschützte Daten (${esc(heikel.join(", "))}) – bitte prüfen.` : "") +
+      `<br><small>Der Wächter ist gründlich, aber nicht perfekt.</small><br><a href="#" id="anhangOk">✓ So senden</a> · <a href="#" id="anhangWeg">entfernen</a>`);
+    $("#anhangOk").onclick = ev => { ev.preventDefault(); anhang.ok = true;
+      zeigeAnhang(`📎 ${esc(anhang.name)} 🛡️ – stell Watson jetzt eine Frage dazu. <a href="#" id="anhangWeg">entfernen</a>`);
+      $("#anhangWeg").onclick = ev2 => { ev2.preventDefault(); anhang = null; zeigeAnhang(""); }; };
+  } else {
+    zeigeAnhang(`📎 ${anhang.name} – stell Watson jetzt eine Frage dazu. <a href="#" id="anhangWeg">entfernen</a>`);
+  }
   $("#anhangWeg").onclick = ev => { ev.preventDefault(); anhang = null; zeigeAnhang(""); };
   $("#eingabe").focus();
 };

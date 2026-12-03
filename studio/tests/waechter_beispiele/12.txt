@@ -1,0 +1,1 @@
+Arztbrief: Patientin {{PERSON:Maria Schneider}}, geboren am {{DATUM:02.03.1958}}, wurde in der Klinik in Münster behandelt.

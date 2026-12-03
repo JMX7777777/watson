@@ -1,0 +1,4 @@
+Sehr geehrte Frau {{PERSON:Kowalczyk}},
+vielen Dank für Ihre Bewerbung. Bitte melden Sie sich unter {{TELEFON:030 98765432}}.
+Mit freundlichen Grüßen
+{{PERSON:Thomas Brenner}}

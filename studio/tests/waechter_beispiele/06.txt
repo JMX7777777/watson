@@ -1,0 +1,5 @@
+Lebenslauf
+Name: {{PERSON:Mehmet Özdemir}}
+geb. {{DATUM:17.06.1991}} in Köln
+E-Mail: {{EMAIL:mehmet.oezdemir@web.de}}
+Telefon: {{TELEFON:0176 55512345}}

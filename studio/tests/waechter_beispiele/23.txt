@@ -1,0 +1,1 @@
+Rechnung an: {{PERSON:Elke Sommer}}, {{ADRESSE:Berliner Straße 88, 10713 Berlin}}

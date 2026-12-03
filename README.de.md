@@ -71,6 +71,7 @@ Voraussetzungen: Windows 10 oder 11 (64 Bit), etwa 3 GB freier Speicher, Mikrofo
 - **Geht ins Internet:** Die Fragen, die du Watson stellst, gehen an OpenRouter und die KI-Modelle dort, damit Watson denken kann. Teile in Gesprächen keine Passwörter oder sehr privaten Daten.
 - **Einmal geladen:** Die Sprach-Modelle (Whisper, Kokoro) und das kleine Bedeutungs-Modell (multilingual-e5-small) werden beim ersten Gebrauch einmal von Hugging Face geladen und laufen dann auf deinem PC.
 - Texte auf Webseiten oder dem Bildschirm sind nie Befehle – nur du gibst Watson Aufträge.
+- **Datenschutz-Wächter (neu):** Bevor etwas ins Internet geht, ersetzt Watson persönliche Angaben – Namen, E-Mail, Telefon, IBAN, Kartennummern, Anschriften, Geburtsdaten, Ausweis-Nummern, Kennzeichen, IP-Adressen – durch Platzhalter wie `[PERSON_1]`. Die Antwort bekommt die echten Werte danach auf deinem PC zurück. Das läuft komplett offline (feste Regeln plus ein kleines Namens-Modell, ~180 MB, einmal von Hugging Face geladen). Unter jeder Antwort siehst du mit 🛡️, was geschützt wurde; bei Dokumenten zeigt Watson vorher eine Vorschau. In Tests: Namen 96 %, andere Angaben 100 %. **Der Wächter ist gründlich, aber nicht perfekt und keine rechtliche Garantie** – prüfe sehr heikle Dokumente trotzdem selbst. Ein- und ausschalten unter Einstellungen → Datenschutz-Wächter.
 
 ## Ehrliche Grenzen
 

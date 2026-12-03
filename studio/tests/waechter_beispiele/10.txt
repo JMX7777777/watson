@@ -1,0 +1,1 @@
+Hi, ich bin {{PERSON:Kevin}}. Mein Auto mit dem Kennzeichen {{KENNZEICHEN:OS-KM 482}} steht falsch. Ruf mich an: {{TELEFON:+49 151 23456789}}.

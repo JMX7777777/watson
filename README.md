@@ -71,6 +71,7 @@ Requirements: Windows 10 or 11 (64-bit), about 3 GB free disk space, microphone 
 - **Goes to the internet:** the questions you ask Watson are sent to OpenRouter and the AI models it routes to, so that Watson can think. Do not share passwords or very private data in conversations.
 - **Downloaded once:** the speech models (Whisper, Kokoro) and the small meaning model (multilingual-e5-small) are downloaded once from Hugging Face on first use, then run on your computer.
 - Texts on web pages or the screen are never treated as commands – only you give Watson tasks.
+- **Privacy guard (new):** before anything goes to the internet, Watson replaces personal details – names, e-mail, phone, IBAN, card numbers, addresses, birth dates, ID numbers, licence plates, IP addresses – with placeholders such as `[PERSON_1]`. The real values are put back into the answer on your computer. This runs fully offline (fixed rules plus a small name model, ~180 MB, downloaded once from Hugging Face). Under every answer a 🛡️ line shows what was protected; for documents Watson shows a preview first. In tests: names 96 %, other details 100 %. **The guard is thorough but not perfect and no legal guarantee** – still check very sensitive documents yourself. Switch it on or off under Settings → Privacy guard (the guard's on-screen texts are German for now).
 
 ## Honest limits
 

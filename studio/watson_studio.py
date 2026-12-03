@@ -46,6 +46,7 @@ import wachstum
 import wartung
 import handy
 import mcp_suche
+import waechter          # Datenschutz-Wächter: persönliche Daten bleiben auf dem Laptop (03.12.2026)
 import system_werkzeuge as systemw
 import team
 TEAM_MODUL = team   # eindeutiger Name (in der Klasse Api heißt eine Methode ebenfalls „team“)
@@ -86,6 +87,9 @@ DEFAULT_CONFIG = {
     "voice": True,
     "theme": "system",
     "charakter": {"name": "Watson", "nutzer": "", "anrede": "du", "vorlage": "freundlich", "eigenes": ""},
+    "waechter": True,          # Datenschutz-Wächter an (persönliche Daten -> Platzhalter, bevor etwas rausgeht)
+    "waechter_frei": [],       # Wörter, die der Wächter nie ersetzen soll
+    "waechter_schuetzen": [],  # Wörter, die er immer ersetzen soll (z. B. eigene Firma, Kunden)
     "nur_gratis": True,   # Gratis-Sperre: nur kostenlose Gehirne (Standard: kein Geld ausgeben)
     "rat_anzahl": 0,   # Gehirn-Rat: so viele WEITERE Gehirne denken gleichzeitig mit (0 = nur das eine Gehirn)
     # Gehirn-Rangliste: kleinste Zahl = wird zuerst gefragt; fällt eins aus, kommt das nächste dran
@@ -175,9 +179,26 @@ def massstab_text(cfg):
             "und niemandem schaden.")
 
 
+def waechter_einrichten(cfg):
+    """Listen und Namen für den Datenschutz-Wächter aus den Einstellungen übernehmen."""
+    c = cfg.get("charakter") or {}
+    waechter.setze_listen(cfg.get("waechter_frei") or [], cfg.get("waechter_schuetzen") or [])
+    waechter.setze_assistent(c.get("name") or "Watson")
+    nutzer = (c.get("nutzer") or "").strip()
+    waechter.setze_namensquelle(lambda: [nutzer] if nutzer else [])
+
+
+def fenster_art(argv):
+    """Normal startet Watson groß und sichtbar (bewusst so). Mit „--minimiert“ startet er klein in der Taskleiste –
+    zum Testen im Hintergrund, ohne dass etwas auf dem Bildschirm aufgeht."""
+    klein = "--minimiert" in argv
+    return {"maximized": not klein, "minimized": klein}
+
+
 def build_system(cfg):
     """Baut Watsons Charakter aus den Einstellungen (Tab „Charakter“) – jeder kann ihn selbst einstellen."""
     c = dict(CHARAKTER_DEFAULT, **(cfg.get("charakter") or {}))
+    waechter_einrichten(cfg)
     name = (c.get("name") or "Watson").strip()[:40]
     user = (c.get("nutzer") or "Nutzer").strip()[:40]
     sie = c.get("anrede") == "Sie"
@@ -206,7 +227,14 @@ def build_system(cfg):
     lt = selbst.lehren_text(user)
     if lt:
         text += "\n\n" + lt
+    if waechter.aktiv(cfg):
+        text += WAECHTER_HINWEIS
     return text
+
+
+WAECHTER_HINWEIS = ("\n\nDATENSCHUTZ: Platzhalter wie [PERSON_1], [EMAIL_1] oder [ADRESSE_1] stehen für persönliche Daten, "
+                    "die auf dem Computer des Nutzers bleiben. Übernimm sie genau so (auch beim Umschreiben, in Werkzeug-"
+                    "Aufträgen und Übersetzungen), erfinde keine echten Werte dafür und frage nicht danach.")
 
 
 HANDS_HINT = ("\n\nDu hast Hände am Computer (Werkzeuge watson__klicken, watson__tippen, watson__tasten, "
@@ -327,6 +355,23 @@ def is_free_model(model):
 
 
 def brain_message(model, messages, api_key, tools=None, timeout=180, erstes_wort=None):
+    """Watsons Tür nach draußen. Seit 03.12.2026 mit Datenschutz-Wächter: vor dem Senden werden persönliche Daten
+    durch Platzhalter ersetzt, in der Antwort (Text und Werkzeug-Aufträge) wieder eingesetzt. Kann der Wächter nicht
+    prüfen, wird NICHT gesendet (nie still ungeschützt)."""
+    if not waechter.aktiv(load_config()):
+        return _brain_message_roh(model, messages, api_key, tools, timeout, erstes_wort)
+    try:
+        geschuetzt, _ = waechter.schuetze_nachrichten(messages)
+    except waechter.BildGesperrt:
+        raise
+    except Exception as e:
+        raise RuntimeError("🛡️ Der Datenschutz-Wächter konnte die Nachricht nicht prüfen – sie wurde NICHT gesendet "
+                           f"({type(e).__name__}). Du kannst den Wächter unter Einstellungen kurz ausschalten.")
+    msg, used = _brain_message_roh(model, geschuetzt, api_key, tools, timeout, erstes_wort)
+    return waechter.zuruecksetzen_nachricht(msg), used
+
+
+def _brain_message_roh(model, messages, api_key, tools=None, timeout=180, erstes_wort=None):
     """Schickt das Gespräch ans Gehirn und gibt seine ganze Antwort zurück (Text oder Werkzeug-Wünsche).
     erstes_wort = Sekunden: Antwort Stück für Stück holen; kommt in dieser Zeit kein erstes Lebenszeichen
     (Text, Denk-Text oder Werkzeug-Wunsch), gilt das Gehirn als hängend -> Timeout (22.11.2026)."""
@@ -847,6 +892,8 @@ def look_at_screen(question, api_key, cfg):
             text = (reply.get("content") or "").strip()
             if text:
                 return text, used
+        except waechter.BildGesperrt:
+            raise
         except Exception as e:
             last = str(e)
             if "Schlüssel" in last:
@@ -891,6 +938,11 @@ class Api:
             cfg["theme"] = part["theme"]
         if "nur_gratis" in part:
             cfg["nur_gratis"] = bool(part["nur_gratis"])
+        if "waechter" in part:
+            cfg["waechter"] = bool(part["waechter"])
+        for k in ("waechter_frei", "waechter_schuetzen"):
+            if isinstance(part.get(k), list):
+                cfg[k] = [str(x).strip()[:120] for x in part[k][:500] if str(x or "").strip()]
         for k in ("model", "theme", "accent", "use_memory", "voice", "agents", "auto_remember", "use_tools", "vision_model", "use_hands", "hands_mode", "risky_ask",
                   "vertrauen_stufe", "use_n8n", "ablaeufe", "tts_engine", "piper_voice", "use_system", "team_auto"):
             if k in part:
@@ -1540,7 +1592,13 @@ class Api:
                         elif name == youtube.NAME:
                             result = youtube.lesen(args.get("adresse", ""), args.get("sprache", ""))
                         elif name == suche.NAME:
-                            result = suche.suchen(args.get("suchbegriffe", ""), args.get("seiten", 3))
+                            begriffe = args.get("suchbegriffe", "")
+                            if waechter.aktiv(load_config()):
+                                begriffe, _ = waechter.pruefe_suchbegriff(begriffe)
+                            result = suche.suchen(begriffe, args.get("seiten", 3)) if begriffe.strip() else \
+                                "FEHLER: Der Suchbegriff bestand nur aus persönlichen Daten – der Datenschutz-Wächter hat ihn nicht ins Internet geschickt."
+                        elif name.endswith("__fetch") and waechter.aktiv(load_config()) and waechter.pruefe_url(args.get("url")):
+                            result = waechter.pruefe_url(args.get("url"))
                         elif name.endswith("__fetch") and suche.gesperrt(args.get("url")):
                             result = ("FEHLER: Wikipedia ist als Quelle gesperrt (Grundsatz des Nutzers). Nimm eine "
                                       "andere Quelle, z. B. mit watson__internet_suchen.")
@@ -1564,6 +1622,10 @@ class Api:
                                     pass
                         elif name == READ_TOOL["function"]["name"]:
                             result = read_screen(args.get("fenster", ""))
+                        elif name == SCREEN_TOOL["function"]["name"] and waechter.aktiv(load_config()):
+                            result = ("FEHLER: Bildschirmfotos kann der Datenschutz-Wächter nicht prüfen, darum wurde "
+                                      "keins gesendet. Nimm stattdessen das Bildschirm-Lesen als Text, oder sag dem "
+                                      "Nutzer, dass er selbst auf „Foto“ klicken kann.")
                         elif name == SCREEN_TOOL["function"]["name"]:
                             result, _ = look_at_screen(args.get("frage", ""), api_key, load_config())
                         else:
@@ -1679,6 +1741,8 @@ class Api:
         vertrauen.auftrag_start(text, vertrauen.stufe(cfg))               # zählt für den Vertrauensbalken
         chat_id = payload.get("chat_id") or MEM.new_chat()
         self._chat_aktuell = chat_id                 # damit ein Hintergrund-Auftrag weiß, wohin er sich meldet
+        waechter.sitzung_setzen(f"chat_{chat_id}")   # Platzhalter gelten für das ganze Gespräch
+        waechter.bericht_text()                      # alten Bericht leeren
         if payload.get("chat_id") and fehlerbuch.KORREKTUR_RE.match(text):
             self._korrektur_merken(chat_id, text)          # Nutzer korrigiert Watson -> ins Fehlerbuch
         self._user_mid = MEM.add_message(chat_id, "user", text)   # damit die Oberfläche die Nachricht später bearbeiten kann
@@ -1689,7 +1753,11 @@ class Api:
             # Der Nutzer hat selbst auf „Bildschirm“ bzw. „Foto“ geklickt -> sofort, ohne Nachfrage
             try:
                 if look == "foto":
-                    view, vmodel = look_at_screen(text, cfg["api_key"], cfg)
+                    if waechter.aktiv(cfg) and not payload.get("bild_ok"):
+                        raise RuntimeError("🛡️ Ein Bildschirmfoto kann der Datenschutz-Wächter nicht prüfen. "
+                                           "Es wurde nicht gesendet.")
+                    with waechter.erlaube_bilder():
+                        view, vmodel = look_at_screen(text, cfg["api_key"], cfg)
                     system += "\n\nDu hast gerade ein Bildschirmfoto des Nutzers angesehen. Darauf ist zu sehen:\n" + view
                     seen = [f"Bildschirmfoto angesehen ({vmodel.split('/')[-1]})"]
                 else:
@@ -1757,7 +1825,8 @@ class Api:
                 seen.append("📒 Watson schreibt sich daraus eine Fertigkeit")
             else:
                 extra["rezept_vorschlag"] = {"aufgabe": text[:300], "schritte": [s["was"] for s in auftrag["schritte"]][:30]}
-        return self._fertig(chat_id, text, kat, answer, used, seen + tools, t_start, gewaehlt, extra)
+        return self._fertig(chat_id, text, kat, answer, used, seen + tools + waechter.bericht_text(), t_start,
+                            gewaehlt, extra)
 
     def _fertig(self, chat_id, text, kat, answer, used, tools, t_start, gewaehlt, extra=None):
         """Antwort abschließen: Lehrer-Frage herauslösen, ins Lernbuch eintragen, im Gedächtnis speichern."""
@@ -2143,6 +2212,8 @@ class Api:
 
     def _team_lauf(self, auftrag, chat_id, melde=lambda ev: None, gestoppt=lambda: False, max_aufgaben=None):
         """Der eigentliche Team-Ablauf (für den Team-Knopf und für Aufträge im Hintergrund)."""
+        if chat_id:
+            waechter.sitzung_setzen(f"chat_{chat_id}")
         # Achtung: Hier im Klassenkörper ist „team“ die Methode team(), nicht das Modul – darum TEAM_MODUL.
         max_aufgaben = max_aufgaben or TEAM_MODUL.MAX_AUFGABEN
         cfg = load_config()
@@ -2922,6 +2993,28 @@ class Api:
         return {"termine": [], "info": "Kein Kalender verfügbar. Bitte Outlook installieren oder den Windows-Kalender mit einem Konto verbinden."}
 
     # ---------- Dokument einlesen ----------
+    # ---------- Datenschutz-Wächter ----------
+    def waechter_vorschau(self, text, chat_id=None):
+        """So ginge ein Dokument raus: Platzhalter statt persönlicher Daten (Nummern wie im Gespräch)."""
+        cfg = load_config()
+        waechter_einrichten(cfg)
+        sitzung = waechter.Sitzung(f"chat_{chat_id}" if chat_id else "vorschau", speichern=False)
+        r = waechter.vorschau(str(text or "")[:40000], sitzung)
+        r["modell"] = __import__("waechter_modell").bereit()
+        return r
+
+    def waechter_listen(self, frei=None, schuetzen=None):
+        """Wörter zu „nie ersetzen“ / „immer ersetzen“ hinzufügen. -> beide Listen."""
+        cfg = load_config()
+        for k, neu in (("waechter_frei", frei), ("waechter_schuetzen", schuetzen)):
+            for w in neu or []:
+                w = str(w or "").strip()[:120]
+                if w and w not in cfg[k]:
+                    cfg[k].append(w)
+        save_config(cfg)
+        waechter_einrichten(cfg)
+        return {"frei": cfg["waechter_frei"], "schuetzen": cfg["waechter_schuetzen"]}
+
     def dokument_lesen(self, pfad_str):
         """Liest PDF oder Word-Datei und gibt den Text zurück (max. 20.000 Zeichen)."""
         p = Path(pfad_str)
@@ -3192,6 +3285,11 @@ if __name__ == "__main__":
         except Exception:
             pass
         MEM.bedeutung_starten()                 # Bedeutungs-Suche fürs Gedächtnis (im Hintergrund)
+        try:
+            import waechter_modell
+            waechter_modell.laden()             # Namens-Erkennung des Datenschutz-Wächters (einmal ~180 MB)
+        except Exception:
+            pass
     threading.Timer(30, _gedaechtnis_vorbereiten).start()
     if OHREN:
         def _to_ui(js):
@@ -3269,6 +3367,7 @@ if __name__ == "__main__":
     threading.Thread(target=_schnelltaste, daemon=True).start()
 
     _dark = load_config().get("theme") == "dunkel"
+    waechter_einrichten(load_config())       # Datenschutz-Wächter: Listen + Namen
     API = Api()
     auftraege.init(ausfuehren=API._hintergrund_ausfuehren, fertig=API._hintergrund_fertig)
     threading.Timer(40, auftraege.arbeiter_starten).start()     # unfertige Hintergrund-Aufträge weitermachen
@@ -3279,7 +3378,7 @@ if __name__ == "__main__":
     threading.Thread(target=herzschlag.schleife, daemon=True).start()   # 💓 alle 20 Min. selbst nachschauen
     WINDOW = webview.create_window("Watson", str(HERE / "app.html"), js_api=API,
                                    width=1240, height=800, min_size=(820, 560),
-                                   maximized=True, minimized=False,   # beim Start immer sichtbar (früher: im Handy-Modus minimiert)
+                                   **fenster_art(_sys.argv),   # beim Start immer sichtbar (früher: im Handy-Modus minimiert); --minimiert nur zum Testen
                                    background_color="#16181c" if _dark else "#f6f5f2")
     # Zwischenspeicher der Oberfläche leeren, sonst zeigt Watson nach Änderungen/Updates manchmal die alte app.html.
     # Gespeicherte Einstellungen der Oberfläche (Local Storage) bleiben erhalten.

@@ -1,0 +1,1 @@
+Der Mitarbeiter {{PERSON:Stefan Krüger}} (Personalnummer {{ID:P-20391}}) ist ab Montag im Urlaub. Vertretung: {{PERSON:Nadine Vogel}}.
