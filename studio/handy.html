@@ -514,9 +514,12 @@ function lernLeiste(b, r) {
   if (schild.length) {
     const kopf = schild.find(t => t.startsWith("🛡️"));
     const d = document.createElement("div"); d.className = "note info";
-    d.textContent = (kopf || "") + " " + schild.filter(t => t.startsWith("⚠")).join(" ");
-    const liste = schild.filter(t => t.startsWith("🛡 ")).map(t => t.slice(2)).join(" · ");
-    if (liste) { d.style.cursor = "pointer"; d.title = "Antippen: was wurde geschützt?"; d.onclick = () => { d.textContent = (kopf || "") + " – " + liste; }; }
+    const stueck = t => { const s = document.createElement("span"); s.textContent = t; return s; };
+    const fuellen = (zeilen, trenn) => { d.textContent = ""; zeilen.forEach((t, i) => { if (i) d.append(trenn); d.append(stueck(t)); }); };
+    const warn = schild.filter(t => t.startsWith("⚠"));
+    fuellen([kopf, ...warn].filter(Boolean), " ");
+    const liste = schild.filter(t => t.startsWith("🛡 ")).map(t => t.slice(2));
+    if (liste.length) { d.style.cursor = "pointer"; d.title = "Antippen: was wurde geschützt?"; d.onclick = () => { fuellen([kopf || "", ...liste], " · "); }; }
     bar.after(d);
   }
   r.tools = (r.tools || []).filter(t => !(t.startsWith("🛡") || t.startsWith("⚠ 🛡")));

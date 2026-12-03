@@ -1930,7 +1930,7 @@ function waechterVorschau(text, name) {
       <div class="wfKopf"><img src="assets/watson-logo.svg" alt=""><div><div class="wfTitel">🛡️ So geht „${esc(name)}“ ins Internet</div>
       <div class="small muted">Persönliche Daten bleiben auf deinem Laptop – die KI sieht nur die farbigen Platzhalter.</div></div></div>
       <div class="wvHeikel" style="display:none;margin:8px 0;padding:8px 10px;border-radius:8px;color:var(--err);background:var(--errSoft)"></div>
-      <div class="wvText" style="max-height:42vh;overflow:auto;white-space:pre-wrap;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:13px"></div>
+      <div class="wvText" data-kein-uebersetzen style="max-height:42vh;overflow:auto;white-space:pre-wrap;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:13px"></div>
       <div class="wvListe small muted" style="margin:8px 0"></div>
       <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">
         <input type="text" class="wvAuch" placeholder="Auch schützen, z. B. Kundenname" style="flex:1;min-width:180px">
@@ -1951,7 +1951,7 @@ function waechterVorschau(text, name) {
       if (r.heikel && r.heikel.length) warn.push("⚠️ Der Text enthält vielleicht besonders geschützte Daten (" + r.heikel.join(", ") + "). Das erkennt der Wächter nicht sicher – bitte prüfen.");
       if (r.modell === false) warn.push("⚠️ Das Erkennungs-Modell für Namen ist noch nicht bereit – unbekannte Namen werden vielleicht übersehen.");
       if (r.fehler) warn.push("⚠️ Die Vorschau ging nicht. Watson schützt beim Senden trotzdem.");
-      h.textContent = warn.join(" "); h.style.display = warn.length ? "" : "none";
+      h.innerHTML = warn.map(w => `<div>${esc(w)}</div>`).join(""); h.style.display = warn.length ? "" : "none";
     };
     const fertig = ok => { document.removeEventListener("keydown", taste); ov.remove(); resolve(ok); };
     const taste = e => { if (e.key === "Escape") fertig(false); };
@@ -2129,7 +2129,8 @@ function toolNote(tools) {
     $("#chat").appendChild(z);
   }
   if (warn.length) {                           // Warnungen immer sichtbar
-    const d = document.createElement("div"); d.className = "note"; d.textContent = warn.join(" ");
+    const d = document.createElement("div"); d.className = "note";
+    warn.forEach(w => { const z = document.createElement("div"); z.textContent = w; d.appendChild(z); });
     d.style.color = "var(--err)"; d.style.background = "var(--errSoft)"; $("#chat").appendChild(d);
   }
   $("#chat").scrollTop = 1e9;
